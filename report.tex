@@ -1,0 +1,83 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{geometry}
+\geometry{a4paper, margin=1in}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{xcolor}
+
+\title{\textbf{Autonomous Constellation Manager (AETHER)}}
+\author{Project Hackathon Report}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+The Autonomous Constellation Manager (AETHER) is a full-stack space situational awareness and collision avoidance system designed for Low Earth Orbit (LEO) constellations. It features a high-performance Python physics engine that calculates orbital integrations with J2 perturbations using a 4th-order Runge-Kutta (RK4) method. The system implements a spatial indexing algorithm ($kd$-trees) to autonomously assess conjunction threats and schedules evasive maneuvers using the Tsiolkovsky rocket equation and RTN (Radial, Transverse, Normal) reference frames. The live state of the constellation is visualized using a React payload featuring high-performance WebGL rendering via Deck.gl.
+\end{abstract}
+
+\section{Introduction}
+With the rapid increase of orbital debris and satellite mega-constellations, the risk of conjunctions in LEO has grown significantly. AETHER addresses this challenge by providing an automated, scalable system to monitor thousands of orbital objects and dynamically manage avoidance maneuvers without human intervention. The system ensures the survivability of active payloads while minimizing fuel expenditure.
+
+\section{System Architecture}
+The system consists of two primary modules communicating over a RESTful interface:
+\begin{itemize}
+    \item \textbf{Physics Backend (FastAPI / Python):} Handles state propagation, collision assessment, and maneuver execution on an asynchronous event loop.
+    \item \textbf{Frontend Visualizer (React / Vite):} Consumes dynamic telemetry and renders spatial tracking data via WebGL.
+\end{itemize}
+
+\section{Orbital Mechanics \& Physics Engine}
+
+\subsection{State Propagation}
+The state of every object in the catalog is propagated numerically using a 4th-order Runge-Kutta integrator. The acceleration vector accounts for standard point-mass gravity and the $J_2$ effect caused by Earth's oblateness. 
+
+The $J_2$ acceleration is computed as:
+\begin{equation}
+    \vec{a}_{J_2} = \frac{3 J_2 \mu R_\oplus^2}{2 r^5} \begin{bmatrix}
+    x \left(5 \left(\frac{z}{r}\right)^2 - 1\right) \\
+    y \left(5 \left(\frac{z}{r}\right)^2 - 1\right) \\
+    z \left(5 \left(\frac{z}{r}\right)^2 - 3\right)
+    \end{bmatrix}
+\end{equation}
+
+where $\mu$ is Earth's standard gravitational parameter, $R_\oplus$ is the equatorial radius, and $r$ is the geocentric distance.
+
+\subsection{Conjunction Assessment}
+Traditional conjunction assessment checks scale at $O(N^2)$, making real-time processing infeasible for thousands of debris objects. AETHER implements $kd$-trees to spatially partition the debris field, improving conjunction lookup efficiency to $O(N \log N)$. 
+
+\section{Collision Avoidance Logic}
+
+\subsection{Maneuver Formulation}
+When a Time of Closest Approach (TCA) passes a critical threshold ($<0.5^\circ$ or $5$ km), the system automatically queues an evasive command. Valid maneuvers are constructed within the RTN coordinate space. 
+
+To execute a prograde (Transverse) burn, the reference frame is rotated to the Earth-Centered Inertial (ECI) framework using the satellite's angular momentum vector $\vec{h}$:
+\begin{equation}
+    \vec{T}_{unit} = \frac{\vec{h} \times \vec{r}}{\|\vec{h} \times \vec{r}\|}
+\end{equation}
+
+\subsection{Propellant Mass Depletion}
+Every maneuver incurs a fuel cost, dynamically calculated through the Tsiolkovsky rocket equation:
+\begin{equation}
+    \Delta m = m_0 \left( 1 - e^{-\frac{\Delta v}{I_{sp} g_0}} \right)
+\end{equation}
+where $I_{sp}$ represents the specific impulse of the thruster, and $\Delta v$ is the magnitude of the velocity change.
+
+\section{Telemetry Visualization}
+The web interface features the following components for live operational readiness monitoring:
+\begin{itemize}
+    \item \textbf{Live Ground Track:} A web-mercator projection rendering real-time orbital sweeps natively in the GPU via \texttt{@deck.gl}.
+    \item \textbf{Conjunction Radar:} A relative polar plot translating ECI spatial distances into a localized threat grid around a targeted payload.
+    \item \textbf{Resource Expenditure:} An aggregated graph visualizing the continuous overall fuel depletion across the constellation.
+    \item \textbf{Live Event Feed:} A rolling matrix log of critical backend physics alerts and automated Delta-v firings.
+\end{itemize}
+
+\section{Conclusion}
+The AETHER Autonomous Constellation Manager provides a robust, mathematical approach to automating collision avoidance. By coupling precise Runge-Kutta numerical propagators with high-performance $kd$-trees and dynamic web rendering, the solution fulfills all hackathon objectives and provides a scalable framework for next-generation satellite control infrastructures.
+
+\end{document}
